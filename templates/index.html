@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <title>Conversor de Videos a Audio (varios formatos)</title>
+</head>
+<body>
+    <h1>Conversor de Videos a Audio (varios formatos)</h1>
+
+    <form id="formulario">
+        <label for="videos">Selecciona uno o varios videos:</label>
+        <input type="file" id="videos" name="videos" accept="video/*" multiple required />
+        <br /><br />
+
+        <label for="formato">Selecciona el formato de audio:</label>
+        <select id="formato" name="formato" required>
+            <option value="mp3" selected>MP3</option>
+            <option value="wav">WAV</option>
+            <option value="ogg">OGG</option>
+        </select>
+        <br /><br />
+
+        <button type="submit">Convertir</button>
+    </form>
+
+    <div id="resultado"></div>
+
+    <script>
+        const formulario = document.getElementById('formulario');
+        const resultado = document.getElementById('resultado');
+
+        formulario.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const fileInput = document.getElementById('videos');
+            const formatoSelect = document.getElementById('formato');
+            if (fileInput.files.length === 0) {
+                resultado.innerHTML = '<p style="color:red;">Por favor selecciona al menos un archivo de video.</p>';
+                return;
+            }
+
+            const formato = formatoSelect.value;
+
+            const formData = new FormData();
+            for (const file of fileInput.files) {
+                formData.append('videos', file);
+            }
+            formData.append('formato', formato);
+
+            resultado.innerHTML = 'Convirtiendo...';
+
+            try {
+                const res = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await res.json();
+
+                if (data.resultados && data.resultados.length > 0) {
+                    let html = '<h3>Resultados:</h3><ul>';
+                    data.resultados.forEach(item => {
+                        if (item.success) {
+                            html += `<li><strong>${item.filename}</strong>: ${item.mensaje} - 
+                                <a href="${item.audio_url}" download="${item.filename.replace(/\.[^/.]+$/, "")}.${item.formato}">Descargar ${item.formato.toUpperCase()}</a>
+                            </li>`;
+                        } else {
+                            html += `<li><strong>${item.filename}</strong>: <span style="color:red;">${item.mensaje}</span></li>`;
+                        }
+                    });
+                    html += '</ul>';
+                    resultado.innerHTML = html;
+                } else {
+                    resultado.innerHTML = '<p style="color:red;">No se recibieron resultados.</p>';
+                }
+            } catch (error) {
+                resultado.innerHTML = `<p style="color:red;">Error en la petición: ${error}</p>`;
+            } finally {
+                fileInput.value = '';
+            }
+        });
+    </script>
+</body>
+</html>
